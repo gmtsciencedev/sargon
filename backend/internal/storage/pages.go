@@ -1503,6 +1503,11 @@ func (s *FileStore) RebuildIndexes() error {
 		if _, _, ok := parseTemplateFilename(filepath.Base(absPath)); ok {
 			return nil
 		}
+		// A file named ".md" has no page name: it is not a page. Its path
+		// canonicalises to its directory's index and would shadow it.
+		if filepath.Base(absPath) == ".md" {
+			return nil
+		}
 
 		rel, relErr := filepath.Rel(s.contentRoot, absPath)
 		if relErr != nil {
@@ -1807,6 +1812,11 @@ func (s *FileStore) ListAllPages() ([]PageEntry, error) {
 		}
 		// Skip template files (default and named variants).
 		if _, _, ok := parseTemplateFilename(filepath.Base(absPath)); ok {
+			return nil
+		}
+		// A file named ".md" has no page name: it is not a page. Its path
+		// canonicalises to its directory's index and would shadow it.
+		if filepath.Base(absPath) == ".md" {
 			return nil
 		}
 

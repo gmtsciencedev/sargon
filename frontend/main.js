@@ -10342,24 +10342,23 @@ async function renderSitemapPage() {
   title.textContent = "Site map"
   container.appendChild(title)
 
-  // Parse ?from=… and build the set of ancestor namespaces to auto-expand.
-  // /regulatory/suivi/livrables → we want to open regulatory and suivi (but
-  // not livrables — it's a leaf, not a namespace). The set contains the
-  // NAMESPACE paths as they appear in the sitemap tree (no trailing slash,
-  // leading slash present).
+  // Sitemap node contract (GET /api/sitemap): every path is canonical. A
+  // namespace node's path ends with "/" and carries its own index page —
+  // has_page says whether that index exists. Leaf pages have no trailing
+  // slash. The root "/" is the namespace of the whole wiki.
+  //
+  // ?from=… names the page the user came from; its ancestor namespaces open
+  // and its row is highlighted. /regulatory/suivi/livrables opens
+  // /regulatory/ and /regulatory/suivi/; /regulatory/suivi/ opens both too.
   const fromRaw = new URLSearchParams(window.location.search).get("from") || ""
   const openNs = new Set()
-  const targetLeaf = fromRaw
+  const targetPath = fromRaw
   if (fromRaw && fromRaw !== "/") {
     const parts = fromRaw.replace(/^\/+/, "").replace(/\/+$/, "").split("/").filter(Boolean)
-    // For a page /a/b/c the ancestor namespaces are /a and /a/b. If the URL
-    // ended with a slash (a namespace index page), the last segment is also
-    // an ancestor that should be opened.
-    const isNs = fromRaw.endsWith("/")
-    const upto = isNs ? parts.length : parts.length - 1
-    let acc = ""
+    const upto = fromRaw.endsWith("/") ? parts.length : parts.length - 1
+    let acc = "/"
     for (let i = 0; i < upto; i++) {
-      acc += "/" + parts[i]
+      acc += parts[i] + "/"
       openNs.add(acc)
     }
   }
@@ -10370,28 +10369,11 @@ async function renderSitemapPage() {
     const data = await resp.json()
     const pages = data.pages || []
 
-    function nodeUrl(node) {
-      if (node.path === "/" || node.path === "/index" || node.path === "index") return "/"
-      const hasChildren = node.children && node.children.length > 0
-      // Namespace-index paths already end with "/" in canonical form, so
-      // strip any trailing slash before appending — otherwise the URL
-      // gets a double-slash like /regulatory/qms/qara/sop03//.
-      if (node.is_namespace_index || hasChildren) {
-        return node.path.replace(/\/+$/, "") + "/"
-      }
-      return node.path
-    }
-
     function leafName(node) {
-      if (node.path === "/" || node.path === "/index" || node.path === "index") return "/"
-      // Same guard as nodeUrl — namespace-index paths carry a trailing
-      // slash canonically, so split("/").pop() would give "" instead of
-      // the last segment.
-      const stripped = node.path.replace(/\/+$/, "")
-      const leaf = stripped.split("/").pop()
-      const hasChildren = node.children && node.children.length > 0
-      if (node.is_namespace_index || hasChildren) return leaf + "/"
-      return leaf
+      if (node.path === "/") return "/"
+      const isNs = node.path.endsWith("/")
+      const leaf = node.path.replace(/\/+$/, "").split("/").pop()
+      return isNs ? leaf + "/" : leaf
     }
 
     function buildTree(nodes, parentUl, depth) {
@@ -10399,18 +10381,9 @@ async function renderSitemapPage() {
       const pathElements = []
 
       for (const node of nodes) {
-        // Skip namespace index children — they are merged into the parent namespace label.
-        if (node.is_namespace_index && node.path !== "/") continue
-
         const li = document.createElement("li")
         const hasChildren = node.children && node.children.length > 0
-        const isPhantom = !node.has_page
         const isRoot = node.path === "/"
-
-        // Check if this namespace has an index page among its children.
-        const nsIndex = hasChildren ? node.children.find((c) => c.is_namespace_index) : null
-        // If the namespace has an index page, treat the namespace as having a page.
-        const effectiveHasPage = node.has_page || !!nsIndex
 
         // Auto-expand ancestors of the referring page (?from=\u2026).
         const openInitially = isRoot || openNs.has(node.path)
@@ -10438,14 +10411,14 @@ async function renderSitemapPage() {
         row.className = "gowiki-sitemap-row"
 
         const label = leafName(node)
-        if (isPhantom && !nsIndex) {
+        if (!node.has_page) {
           const span = document.createElement("span")
           span.className = "gowiki-sitemap-path gowiki-sitemap-phantom"
           span.textContent = label
           pathElements.push(span)
           row.appendChild(span)
         } else {
-          const url = nsIndex ? nodeUrl(nsIndex) : nodeUrl(node)
+          const url = node.path
           const a = document.createElement("a")
           a.href = url
           a.className = "gowiki-sitemap-path gowiki-link-exists"
@@ -10458,11 +10431,10 @@ async function renderSitemapPage() {
           row.appendChild(a)
         }
 
-        const displayTitle = nsIndex ? nsIndex.title || node.title || "" : node.title || ""
-        if (effectiveHasPage && displayTitle) {
+        if (node.has_page && node.title) {
           const titleSpan = document.createElement("span")
           titleSpan.className = "gowiki-sitemap-title"
-          titleSpan.textContent = displayTitle
+          titleSpan.textContent = node.title
           row.appendChild(titleSpan)
         }
 
@@ -10477,7 +10449,7 @@ async function renderSitemapPage() {
 
         // Highlight the row that matches the referring page so the user's
         // eye lands where they came from.
-        if (targetLeaf && (node.path === targetLeaf || node.path + "/" === targetLeaf)) {
+        if (targetPath && node.path === targetPath) {
           row.classList.add("gowiki-sitemap-current")
         }
         parentUl.appendChild(li)

@@ -29,6 +29,19 @@ project's design invariants and `specs/` for the dialect specification.
 
 ### Fixed
 
+- **The site map shows every namespace again.** Namespaces with an index
+  page (`/cr/`, `/study/`, …) were missing from `/_sitemap`, phantom
+  namespaces borrowed the title of a child namespace's index, and
+  `?from=` no longer opened the ancestors of the referring page. The
+  renderer now reads the node shape the sitemap API has returned since
+  `/docs/` became the namespace node's own path: a path ending in `/` is
+  a namespace, and `has_page` says whether its index exists.
+- **A stray `content/.md` no longer shadows the root page.** An early
+  write to `/` could land in `.md`, which canonicalises to `/` alongside
+  `index.md`; the site map then showed its title for the root, and the
+  index rebuild read it as a second root. Page walkers skip a file named
+  `.md`.
+
 - **Lookup cells show the declared display column, else `name`, else the
   id.** When the declared `display_column` was archived, or none was
   declared, a lookup cell or form option showed the first non-empty text
