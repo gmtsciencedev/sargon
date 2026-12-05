@@ -123,12 +123,13 @@ func main() {
 	log.Printf("server stopped")
 }
 
-// startPprof exposes the profiler on :6060. Only in plain-HTTP mode: a
-// TLS deployment is public and must not expose debug endpoints.
+// startPprof exposes the profiler on 127.0.0.1:6060, reachable from the
+// machine only. Only in plain-HTTP mode: a deployment behind a public
+// reverse proxy must not expose debug endpoints on all interfaces.
 func startPprof() {
 	go func() {
-		log.Printf("pprof: listening on :6060")
-		log.Println(http.ListenAndServe(":6060", nil))
+		log.Printf("pprof: listening on 127.0.0.1:6060")
+		log.Println(http.ListenAndServe("127.0.0.1:6060", nil))
 	}()
 }
 
