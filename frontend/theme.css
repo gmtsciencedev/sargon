@@ -8,6 +8,11 @@
    ══════════════════════════════════════════════════════════════════════ */
 
 :root {
+  /* Reference page width for percentage sizes of images and tables in the
+     page column: "50%" is half of this width, capped at the column. A
+     length in CSS px scales with browser zoom, so these elements grow and
+     shrink with the text. */
+  --gw-page-width: 1100px;
   /* ── Palette (light) ─────────────────────────────────────────────── */
   --gw-color-bg: #ffffff; /* page background */
   --gw-color-surface: #fafafa; /* cards, modals, admin panels */

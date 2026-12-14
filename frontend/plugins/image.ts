@@ -226,10 +226,21 @@ function normalizeImageSize(raw: string): string | null {
   throw new Error(`Invalid image size "${raw}". Expected 50%, 200px, or 200px;100px.`)
 }
 
+// A percentage size is a share of --gw-pct-base, not of the containing
+// block. In the page column the base is the reference page width (a length
+// in CSS px), so the image follows browser zoom like the text around it,
+// capped by max-width at the column's width. In nested containers (table
+// cells, sidebar, footer, slides, print) the base is 100%: a share of the
+// container, as before.
+function percentWidth(size: string): string {
+  const n = Number(size.slice(0, -1))
+  return `calc(var(--gw-pct-base, 100%) * ${n / 100})`
+}
+
 function styleFromImageSize(size: string | null): string | null {
   if (!size) return null
   if (/^\d+%$/.test(size)) {
-    return `width: ${size}; height: auto;`
+    return `width: ${percentWidth(size)}; max-width: 100%; height: auto;`
   }
   if (/^\d+px$/.test(size)) {
     return `max-width: ${size}; max-height: ${size}; width: auto; height: auto;`
@@ -292,8 +303,8 @@ class ImageNodeView {
     const isPercent = size && /^\d+%$/.test(size)
     if (isPercent) {
       // Percentage: set width on wrapper, image fills it.
-      this.dom.style.width = size
-      this.dom.style.maxWidth = "none"
+      this.dom.style.width = percentWidth(size)
+      this.dom.style.maxWidth = "100%"
       this.imgEl.style.cssText = "width: 100%; height: auto;"
     } else {
       const sizeStyle = styleFromImageSize(size)

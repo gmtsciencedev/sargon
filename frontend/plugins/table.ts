@@ -2017,7 +2017,12 @@ export const tablePlugin: SargonPlugin = {
       toDOM(node: Node) {
         const domSpec = baseTable.toDOM ? baseTable.toDOM(node) : ["table", ["tbody", 0]]
         const width = node.attrs.width ?? null
-        return width ? addStyleToDOM(domSpec, `width: ${width};`) : domSpec
+        if (!width) return domSpec
+        // Percent widths follow the reference page width, so they scale
+        // with browser zoom (see percentWidth in the image plugin).
+        const m = /^(\d+)%$/.exec(width)
+        const style = m ? `width: calc(var(--gw-pct-base, 100%) * ${Number(m[1]) / 100}); max-width: 100%;` : `width: ${width};`
+        return addStyleToDOM(domSpec, style)
       },
     }
 

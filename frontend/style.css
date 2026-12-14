@@ -278,6 +278,21 @@ a:hover {
   min-width: 0;
   flex: 1 0 auto;
   padding: 0;
+  /* Percentage sizes in the page column are shares of the reference page
+     width (see --gw-page-width in theme.css). */
+  --gw-pct-base: var(--gw-page-width);
+}
+
+/* Inside these containers a percentage is a share of the container. */
+#content td,
+#content th {
+  --gw-pct-base: 100%;
+}
+
+@media print {
+  #content {
+    --gw-pct-base: 100%;
+  }
 }
 
 #footer {

@@ -12,6 +12,14 @@ project's design invariants and `specs/` for the dialect specification.
 
 ### Changed
 
+- **Percentage sizes of images and tables follow browser zoom.** In the
+  page column, `{image size=50%}` and `{table width=50%}` are now shares
+  of a reference page width (`--gw-page-width` in `theme.css`, 1100px),
+  capped at the column's width. Cmd + / Cmd − grow and shrink them with
+  the text; before, they kept the same share of the window and did not
+  move. In table cells and in print (PDF export) a percentage is still a
+  share of the container.
+
 - **`upload_attachment_instructions` needs no credential in the agent's
   shell.** It mints a single-use upload token — bound to the caller, the
   attachment path and the overwrite choice, valid 10 minutes — and
