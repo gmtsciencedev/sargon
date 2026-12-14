@@ -33,6 +33,7 @@ import (
 	"sargon/backend/internal/reviewflow"
 	"sargon/backend/internal/storage"
 	"sargon/backend/internal/todo"
+	"sargon/backend/internal/uploadtoken"
 )
 
 //go:embed openapi.json
@@ -152,6 +153,7 @@ type Server struct {
 	lifecycleStore      *lifecycle.Store
 	lifecycleScanner    *lifecycle.Scanner
 	presenceHub         *collab.Hub
+	uploadTokens        *uploadtoken.Store
 	collabRelay         *collab.Relay
 	aiProvider          aiassistant.Provider
 	aiRateLimiter       *aiassistant.UserRateLimiter
@@ -192,6 +194,7 @@ func NewRouter(store PageStore, mediaStore MediaStore, orphanDetector OrphanDete
 		lifecycleStore:      lifecycleStore,
 		lifecycleScanner:    lifecycleScanner,
 		presenceHub:         collab.NewHub(),
+		uploadTokens:        uploadtoken.New(uploadtoken.DefaultTTL),
 		collabRelay:         collab.NewRelay(),
 		rateLimiter:         NewRateLimiter(),
 		serveWeb:            serveWeb,
@@ -323,6 +326,11 @@ func NewRouter(store PageStore, mediaStore MediaStore, orphanDetector OrphanDete
 		r.Get("/api/qrcode", s.handleQRCode)
 		r.Get("/api/theme/overrides.css", s.handleThemeOverridesCSS)
 	})
+
+	// Attachment upload with a single-use grant minted by the MCP tool
+	// upload_attachment_instructions. The token in the URL is the
+	// credential; the handler re-checks the granted user's edit rights.
+	r.Post("/api/media-upload/{token}", s.handleUploadMediaWithToken)
 
 	// WebSocket endpoints + collab — require auth, no ACL.
 	r.Group(func(r chi.Router) {

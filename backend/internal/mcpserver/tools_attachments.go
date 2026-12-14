@@ -14,12 +14,14 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	mcpgo "github.com/mark3labs/mcp-go/mcp"
 	mcpsrv "github.com/mark3labs/mcp-go/server"
 
 	"sargon/backend/internal/storage"
+	"sargon/backend/internal/uploadtoken"
 )
 
 // Upload / read caps. Keep them intentionally small: an agent that needs a
@@ -403,8 +405,8 @@ func registerUploadAttachmentTool(srv *mcpsrv.MCPServer, deps Deps) {
 				"of KB (a dropped multiple-of-4 run of characters stays syntactically "+
 				"valid and decodes to a shorter file without any error). For anything "+
 				"larger, call `upload_attachment_instructions` and use the returned "+
-				"HTTP multipart command instead — same auth, real binary transport, "+
-				"no size ceiling.\n"+
+				"curl command instead: it sends the file from disk with a single-use "+
+				"token and needs no credential in your shell.\n"+
 				"\n"+
 				"Integrity gates: pass `sha256` (hex, decoded-bytes digest) and/or "+
 				"`size_bytes` — the write is refused on mismatch. The response always "+
@@ -538,25 +540,28 @@ func registerUploadAttachmentTool(srv *mcpsrv.MCPServer, deps Deps) {
 func registerUploadAttachmentInstructionsTool(srv *mcpsrv.MCPServer, deps Deps) {
 	tool := mcpgo.NewTool("upload_attachment_instructions",
 		mcpgo.WithDescription(
-			"Return a ready-to-run HTTP multipart upload command for an attachment. "+
-				"Use this instead of `upload_attachment` for any binary bigger than a "+
-				"handful of KB — the MCP JSON channel isn't a reliable transport for "+
-				"binary bytes, but the wiki's own /api/media endpoint is (same "+
-				"bearer-token auth as MCP, no size ceiling apart from the 20 MB "+
-				"backend cap).\n"+
+			"Return a ready-to-run `curl` command that uploads one attachment "+
+				"from a local file over HTTP. Use this instead of `upload_attachment` "+
+				"for any file bigger than a handful of KB: the bytes go from disk to "+
+				"the wiki and never pass through the model.\n"+
 				"\n"+
-				"The tool doesn't upload anything — it validates the target path, "+
-				"checks edit permission upfront, tells you whether a file already "+
-				"exists at that path (so you know if you need overwrite=true), and "+
-				"hands back the exact `curl -F` command you should run from your own "+
-				"shell. Fill in your local file path and set SARGON_TOKEN with a "+
-				"valid API bearer token (see /wiki/manual/admin-tokens).",
+				"The command carries a single-use upload token in its URL, minted for "+
+				"you, this path and this overwrite choice, valid 10 minutes. It needs "+
+				"no other credential: replace <local-path> with the file's path and "+
+				"run it from your shell. A token is consumed by its first use, "+
+				"successful or not; call this tool again for a fresh one.\n"+
+				"\n"+
+				"The tool validates the path and checks edit permission (yours and "+
+				"the AI's) before minting; it refuses when a file exists at the path "+
+				"and overwrite is false. The upload response returns the entry and "+
+				"the sha256 of the bytes received — compare it with the local file's "+
+				"digest (`shasum -a 256 <local-path>`). Cap: 20 MB.",
 		),
 		mcpgo.WithString("path", mcpgo.Required(),
-			mcpgo.Description("Full attachment path with extension. The filename part becomes the target name in the wiki."),
+			mcpgo.Description("Full attachment path with extension, e.g. '/study/fig1.svg'. The file is stored under this name whatever the local file is called."),
 		),
 		mcpgo.WithBoolean("overwrite",
-			mcpgo.Description("Include overwrite=true in the multipart form. Default false. Use when replacing an existing file."),
+			mcpgo.Description("Replace an existing file at this path; the previous version goes to the media attic. Default false."),
 		),
 	)
 	srv.AddTool(tool, func(ctx context.Context, req mcpgo.CallToolRequest) (*mcpgo.CallToolResult, error) {
@@ -567,8 +572,12 @@ func registerUploadAttachmentInstructionsTool(srv *mcpsrv.MCPServer, deps Deps) 
 		attPath := ns + name
 		overwrite := req.GetBool("overwrite", false)
 
-		canWrite := deps.canEdit(ctx, ns)
-
+		if deps.UploadTokens == nil {
+			return errorResult("HTTP upload is not available on this server — use upload_attachment"), nil
+		}
+		if !deps.canEdit(ctx, ns) {
+			return errorResult("access denied: no edit permission on " + ns), nil
+		}
 		exists := false
 		if deps.Media != nil {
 			if disk, resolveErr := deps.Media.ResolvePath(mediaKey(attPath)); resolveErr == nil {
@@ -577,85 +586,45 @@ func registerUploadAttachmentInstructionsTool(srv *mcpsrv.MCPServer, deps Deps) 
 				}
 			}
 		}
+		if exists && !overwrite {
+			return errorResult("a file already exists at " + attPath + " — call again with overwrite=true to replace it"), nil
+		}
 
 		baseURL := strings.TrimRight(deps.SiteBaseURL, "/")
-		hostNote := ""
+		warnings := []string{}
 		if baseURL == "" {
 			baseURL = "https://<your-wiki-host>"
-			hostNote = "the server's base_url is not configured; replace <your-wiki-host> with the hostname you use to reach the wiki"
+			warnings = append(warnings, "the server's base_url is not configured; replace <your-wiki-host> with the hostname you use to reach the wiki")
 		}
-		uploadURL := baseURL + "/api/media/" + mediaNS(ns)
 
-		// Build the curl command. We keep --fail-with-body so HTTP 4xx/5xx
-		// causes a non-zero exit AND still prints the server's error body,
-		// which makes agent retries actually diagnosable.
-		var cmd strings.Builder
-		cmd.WriteString("curl --fail-with-body \\\n")
-		cmd.WriteString("  -H \"Authorization: Bearer $SARGON_TOKEN\" \\\n")
-		cmd.WriteString("  -F \"file=@<local-path>;filename=" + name + "\" \\\n")
-		if overwrite {
-			cmd.WriteString("  -F \"overwrite=true\" \\\n")
-		}
-		cmd.WriteString("  " + shellQuote(uploadURL))
+		token, expires := deps.UploadTokens.Mint(uploadtoken.Grant{
+			Username:  deps.ExtractUsername(ctx),
+			Namespace: ns,
+			Name:      name,
+			Overwrite: overwrite,
+		})
+		uploadURL := baseURL + "/api/media-upload/" + token
 
-		warnings := []string{}
-		if !canWrite {
-			warnings = append(warnings, "you do not currently have edit permission on "+ns+" — the upload will 403")
-		}
-		if exists && !overwrite {
-			warnings = append(warnings, "a file already exists at "+attPath+" — the upload will 409 unless you pass overwrite=true")
-		}
-		if !exists && overwrite {
-			warnings = append(warnings, "overwrite=true was requested but no file exists at "+attPath+" yet — it will just be created")
-		}
-		if hostNote != "" {
-			warnings = append(warnings, hostNote)
-		}
+		// --fail-with-body: a non-2xx exits non-zero AND prints the server's
+		// error, so a failed upload is diagnosable.
+		cmd := "curl --fail-with-body -F \"file=@<local-path>\" " + shellQuote(uploadURL)
 
 		result := map[string]any{
-			"target_path":    attPath,
-			"target_name":    name,
-			"namespace":      ns,
-			"upload_url":     uploadURL,
-			"method":         "POST",
-			"form_field":     "file",
-			"multipart_form": buildMultipartFormPreview(name, overwrite),
-			"auth_header":    "Authorization: Bearer <api-token>",
-			"curl_command":   cmd.String(),
-			"can_write":      canWrite,
-			"exists":         exists,
-			"overwrite":      overwrite,
-			"warnings":       warnings,
-			"note": "The command uses --fail-with-body so a non-2xx response exits non-zero AND prints the server error. " +
-				"After a successful upload the response body is JSON: {\"entry\": {\"path\": ..., \"version\": ..., \"size\": ...}}; " +
-				"if you care about byte-exactness verify sha256 via read_attachment afterwards. " +
-				"For files under a few KB the MCP-native upload_attachment tool is fine.",
+			"target_path":  attPath,
+			"curl_command": cmd,
+			"upload_url":   uploadURL,
+			"method":       "POST",
+			"form_field":   "file",
+			"expires_at":   expires.UTC().Format(time.RFC3339),
+			"overwrite":    overwrite,
+			"exists":       exists,
+			"warnings":     warnings,
+			"note": "Single use, no Authorization header needed. On success the body is JSON " +
+				"{\"entry\": {\"path\", \"version\", \"size\", ...}, \"sha256\": \"...\"}. " +
+				"Then reference the attachment from a page, e.g. ![](" + attPath + ").",
 		}
 		return jsonResult(result), nil
 	})
-}
-
-// buildMultipartFormPreview describes the fields the endpoint reads, so the
-// caller can adapt the command to a language other than curl (Python's
-// requests, etc.) without having to reverse-engineer the shape.
-func buildMultipartFormPreview(filename string, overwrite bool) []map[string]any {
-	fields := []map[string]any{
-		{
-			"name":     "file",
-			"type":     "file",
-			"filename": filename,
-			"note":     "The multipart part's filename becomes the attachment name in the wiki — must match target_name.",
-		},
-	}
-	if overwrite {
-		fields = append(fields, map[string]any{
-			"name":  "overwrite",
-			"type":  "text",
-			"value": "true",
-			"note":  "Any truthy value (true/on/yes/1) enables overwrite; omit or set to false to refuse when a file already exists.",
-		})
-	}
-	return fields
 }
 
 // shellQuote wraps a value in single quotes for safe pasting into a POSIX

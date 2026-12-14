@@ -12,6 +12,15 @@ project's design invariants and `specs/` for the dialect specification.
 
 ### Changed
 
+- **`upload_attachment_instructions` needs no credential in the agent's
+  shell.** It mints a single-use upload token — bound to the caller, the
+  attachment path and the overwrite choice, valid 10 minutes — and
+  returns a `curl` command to `POST /api/media-upload/<token>` that runs
+  as-is. An agent no longer has to find the MCP bearer token, which only
+  the MCP client holds. Edit permission is checked when the token is
+  minted and again at upload; the response carries the sha256 of the
+  bytes received.
+
 - **The default light palette is green.** The brand color is now
   `#2d5a47` (banner, primary buttons), links `#1e7a5e`, accent panels
   `#e7f1ec`. A wiki that wants another color sets

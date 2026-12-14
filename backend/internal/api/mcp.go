@@ -52,6 +52,7 @@ func (s *Server) buildMCPHandler() http.Handler {
 		Renderer:        s,
 		PDFExporter:     s,
 		SiteBaseURL:     siteBaseURL(s),
+		UploadTokens:    s.uploadTokens,
 		ExtractUsername: UsernameFromContext,
 		RequireSummary:  s.configStore != nil && s.configStore.Get().AIAPI.RequireSummary,
 	}

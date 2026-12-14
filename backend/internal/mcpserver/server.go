@@ -19,6 +19,7 @@ import (
 	"sargon/backend/internal/reviewflow"
 	"sargon/backend/internal/storage"
 	"sargon/backend/internal/todo"
+	"sargon/backend/internal/uploadtoken"
 )
 
 const (
@@ -305,7 +306,8 @@ type Deps struct {
 	MediaVersions   MediaVersionReader
 	Renderer        PageRenderer
 	PDFExporter     PDFExporter
-	SiteBaseURL     string // e.g. "https://wiki.example.com"; used by upload_attachment_instructions
+	SiteBaseURL     string             // e.g. "https://wiki.example.com"; used by upload_attachment_instructions
+	UploadTokens    *uploadtoken.Store // single-use grants for upload_attachment_instructions
 	ExtractUsername UsernameExtractor
 	RequireSummary  bool // when true, write_page rejects calls without a summary
 }
