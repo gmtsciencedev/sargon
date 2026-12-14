@@ -333,7 +333,7 @@ func registerReadPagesBatchTool(srv *mcpsrv.MCPServer, deps Deps) {
 				continue
 			}
 			results[i].OK = true
-			results[i].Title = markdown.ExtractTitle(page.Markdown)
+			results[i].Title = markdown.PageTitle(page.Markdown, pagePath)
 			results[i].Markdown = page.Markdown
 			results[i].Version = page.Meta.Version
 		}
@@ -375,7 +375,7 @@ func registerGetPageMetaTool(srv *mcpsrv.MCPServer, deps Deps) {
 
 		resp := map[string]any{
 			"path":          pagePath,
-			"title":         markdown.ExtractTitle(page.Markdown),
+			"title":         markdown.PageTitle(page.Markdown, pagePath),
 			"version":       page.Meta.Version,
 			"last_modified": page.Meta.UpdatedAt,
 			"author":        page.Meta.Author,

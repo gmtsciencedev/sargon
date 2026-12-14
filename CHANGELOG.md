@@ -18,7 +18,10 @@ project's design invariants and `specs/` for the dialect specification.
   capped at the column's width. Cmd + / Cmd − grow and shrink them with
   the text; before, they kept the same share of the window and did not
   move. In table cells and in print (PDF export) a percentage is still a
-  share of the container.
+  share of the container. `{blockquote image-width=49%}` figures follow
+  the same rule, against the blockquote's width at the reference page
+  width; when zooming in makes a row of images wider than the column,
+  they wrap to the next line.
 
 - **`upload_attachment_instructions` needs no credential in the agent's
   shell.** It mints a single-use upload token — bound to the caller, the
@@ -45,6 +48,11 @@ project's design invariants and `specs/` for the dialect specification.
   series, callout kinds, code themes and the Microsoft sign-in button.
 
 ### Fixed
+
+- **Page titles with `{{PAGE}}`, `{{ID}}` or `{{PATH}}` in the site map,
+  search, backlinks and favorites.** These lists showed the heading as
+  written, e.g. "Compte rendu {{PAGE}}"; they now show the values view
+  mode shows ("Compte rendu 2026-11-17").
 
 - **The site map shows every namespace again.** Namespaces with an index
   page (`/cr/`, `/study/`, …) were missing from `/_sitemap`, phantom

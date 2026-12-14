@@ -248,7 +248,7 @@ func (s *SearchIndex) RebuildFromDir(contentDir string) error {
 		}
 
 		plaintext := markdown.StripMarkdown(string(content))
-		title := markdown.ExtractTitle(string(content))
+		title := markdown.PageTitle(string(content), pagePath)
 
 		doc := searchDocument{
 			Path:  pagePath,

@@ -311,10 +311,12 @@ html[data-theme="dark"] .ProseMirror blockquote.gowiki-bq-custom {
   clear: both;
 }
 
-/* image-width: percentages are relative to the blockquote width */
+/* image-width: a percentage is a share of --gw-bq-pct-base (the blockquote
+   width at the reference page width, see style.css), capped at the
+   blockquote, so the images follow browser zoom like the text. */
 .ProseMirror blockquote.gowiki-bq-img-width .gowiki-image-wrapper {
   width: var(--gowiki-bq-img-width) !important;
-  max-width: none !important;
+  max-width: 100% !important;
   display: inline-block;
 }
 
@@ -323,6 +325,15 @@ html[data-theme="dark"] .ProseMirror blockquote.gowiki-bq-custom {
   height: auto !important;
 }
 `
+
+// A percentage image-width is a share of --gw-bq-pct-base, which is a length
+// in CSS px in the page column and therefore scales with browser zoom.
+// Other values (px, em) pass through unchanged.
+function bqImageWidth(value: string): string {
+  const m = /^(\d+(?:\.\d+)?)%$/.exec(value.trim())
+  if (!m) return value
+  return `calc(var(--gw-bq-pct-base, 100%) * ${Number(m[1]) / 100})`
+}
 
 export const blockquotePlugin: WikiPlugin = {
   register(reg) {
@@ -363,7 +374,8 @@ export const blockquotePlugin: WikiPlugin = {
         const imgWidth = node.attrs["image-width"]
         if (imgWidth) {
           classes.push("gowiki-bq-img-width")
-          styles.push(`--gowiki-bq-img-width: ${imgWidth}`)
+          domAttrs["data-image-width"] = imgWidth
+          styles.push(`--gowiki-bq-img-width: ${bqImageWidth(imgWidth)}`)
         }
 
         // image-bg cascades to every <img> inside the blockquote (dark mode
@@ -414,7 +426,8 @@ export const blockquotePlugin: WikiPlugin = {
 
             // image-width from CSS variable
             if (clsList.includes("gowiki-bq-img-width")) {
-              const imgWidth = dom.style.getPropertyValue("--gowiki-bq-img-width").trim()
+              const imgWidth =
+                dom.getAttribute("data-image-width") ?? dom.style.getPropertyValue("--gowiki-bq-img-width").trim()
               if (imgWidth) {
                 result["image-width"] = imgWidth
               }

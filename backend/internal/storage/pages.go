@@ -549,7 +549,7 @@ func (s *FileStore) putWithSummary(pagePath, markdownContent, author, summary st
 
 		if s.TagIndex != nil {
 			tags := markdown.ExtractTags(markdownContent)
-			title := markdown.ExtractTitle(markdownContent)
+			title := markdown.PageTitle(markdownContent, normalized)
 			s.TagIndex.UpdatePage(normalized, tags, title)
 		}
 
@@ -572,7 +572,7 @@ func (s *FileStore) putWithSummary(pagePath, markdownContent, author, summary st
 
 	// Always index templates for search so they can be found.
 	if s.SearchIndex != nil {
-		title := markdown.ExtractTitle(markdownContent)
+		title := markdown.PageTitle(markdownContent, normalized)
 		plaintext := markdown.StripMarkdown(markdownContent)
 		_ = s.SearchIndex.IndexPage(normalized, title, plaintext)
 	}
@@ -1309,13 +1309,13 @@ func (s *FileStore) Move(oldPath, newPath string, moveMedia, updateLinks bool, a
 	if s.TagIndex != nil {
 		s.TagIndex.RemovePage(oldNorm)
 		tags := markdown.ExtractTags(rebasedContent)
-		title := markdown.ExtractTitle(rebasedContent)
+		title := markdown.PageTitle(rebasedContent, newNorm)
 		s.TagIndex.UpdatePage(newNorm, tags, title)
 	}
 
 	if s.SearchIndex != nil {
 		_ = s.SearchIndex.DeletePage(oldNorm)
-		title := markdown.ExtractTitle(rebasedContent)
+		title := markdown.PageTitle(rebasedContent, newNorm)
 		plaintext := markdown.StripMarkdown(rebasedContent)
 		_ = s.SearchIndex.IndexPage(newNorm, title, plaintext)
 	}
@@ -1538,7 +1538,7 @@ func (s *FileStore) RebuildIndexes() error {
 		linkIdx.UpdatePageQueries(pagePath, markdown.ExtractDatabaseQueryTables(contentStr))
 
 		tags := markdown.ExtractTags(contentStr)
-		title := markdown.ExtractTitle(contentStr)
+		title := markdown.PageTitle(contentStr, pagePath)
 		tagIdx.UpdatePage(pagePath, tags, title)
 
 		// Sync todo and reviewflow from existing content.
@@ -1835,8 +1835,7 @@ func (s *FileStore) ListAllPages() ([]PageEntry, error) {
 		}
 
 		contentStr := string(content)
-		title := markdown.ExtractTitle(contentStr)
-		title = markdown.ResolveTemplateVars(title, contentStr)
+		title := markdown.PageTitle(contentStr, pagePath)
 		pages = append(pages, PageEntry{Path: pagePath, Title: title, IsNamespaceIndex: isNsIndex})
 		return nil
 	})

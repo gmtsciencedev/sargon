@@ -168,7 +168,7 @@ func (s *Server) handleAIBatchRead(w http.ResponseWriter, r *http.Request) {
 		}
 
 		results[i].OK = true
-		results[i].Title = markdown.ExtractTitle(page.Markdown)
+		results[i].Title = markdown.PageTitle(page.Markdown, storage.CanonicalPath(pagePath))
 		results[i].Markdown = page.Markdown
 		results[i].Version = page.Meta.Version
 	}
@@ -258,7 +258,7 @@ func (s *Server) handleAIMeta(w http.ResponseWriter, r *http.Request) {
 
 	resp := map[string]any{
 		"path":          "/" + pagePath,
-		"title":         markdown.ExtractTitle(page.Markdown),
+		"title":         markdown.PageTitle(page.Markdown, storage.CanonicalPath(pagePath)),
 		"version":       page.Meta.Version,
 		"last_modified": page.Meta.UpdatedAt,
 		"author":        page.Meta.Author,

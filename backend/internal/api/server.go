@@ -1255,7 +1255,7 @@ func (s *Server) handleBacklinks(w http.ResponseWriter, r *http.Request) {
 	for _, p := range paths {
 		title := p
 		if page, err := s.store.Get(p); err == nil {
-			if t := markdown.ExtractTitle(page.Markdown); t != "" {
+			if t := markdown.PageTitle(page.Markdown, storage.CanonicalPath(p)); t != "" {
 				title = t
 			}
 		}

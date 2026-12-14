@@ -38,7 +38,7 @@ func (s *Server) handleGetMeFavorites(w http.ResponseWriter, r *http.Request) {
 			"added_at": f.AddedAt,
 		}
 		if page, err := s.store.Get(strings.TrimPrefix(f.Path, "/")); err == nil {
-			if title := markdown.ExtractTitle(page.Markdown); title != "" {
+			if title := markdown.PageTitle(page.Markdown, f.Path); title != "" {
 				item["title"] = title
 			}
 			item["exists"] = true

@@ -2021,7 +2021,9 @@ export const tablePlugin: SargonPlugin = {
         // Percent widths follow the reference page width, so they scale
         // with browser zoom (see percentWidth in the image plugin).
         const m = /^(\d+)%$/.exec(width)
-        const style = m ? `width: calc(var(--gw-pct-base, 100%) * ${Number(m[1]) / 100}); max-width: 100%;` : `width: ${width};`
+        const style = m
+          ? `width: calc(var(--gw-pct-base, 100%) * ${Number(m[1]) / 100}); max-width: 100%;`
+          : `width: ${width};`
         return addStyleToDOM(domSpec, style)
       },
     }
