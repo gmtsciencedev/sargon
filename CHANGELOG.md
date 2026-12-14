@@ -49,6 +49,13 @@ project's design invariants and `specs/` for the dialect specification.
 
 ### Fixed
 
+- **A blank line no longer pushes the page below the table of contents.**
+  An empty paragraph (two blank lines in the source) clears floats so
+  that text stops wrapping around a `wrap=left/right` image or
+  blockquote; it also cleared the floating contents box, leaving a gap
+  as tall as the box under the first lines of a page. It now clears
+  only when a wrapped image or blockquote precedes it at the same level.
+
 - **Page titles with `{{PAGE}}`, `{{ID}}` or `{{PATH}}` in the site map,
   search, backlinks and favorites.** These lists showed the heading as
   written, e.g. "Compte rendu {{PAGE}}"; they now show the values view

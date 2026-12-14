@@ -186,6 +186,15 @@ p:has(> .gowiki-image-wrap-right) {
   margin-top: 0;
   margin-bottom: 0;
 }
+
+/* An empty paragraph after a wrapped image ends the wrap. It clears only
+   when such an image precedes it, so a blank line elsewhere leaves other
+   floats alone (the page's table of contents in particular). */
+.gowiki-image-wrap-left ~ .gowiki-clear,
+.gowiki-image-wrap-right ~ .gowiki-clear,
+:has(.gowiki-image-wrap-left, .gowiki-image-wrap-right) ~ .gowiki-clear {
+  clear: both;
+}
 `
 
 const MIN_DRAG_SIZE_PX = 16

@@ -22,7 +22,9 @@ export function registerCoreNodes(reg: Registry) {
     nodes[name] = spec
   })
 
-  // Extend paragraph: empty paragraphs get a clearfix class to clear floated images.
+  // Extend paragraph: an empty paragraph gets the gowiki-clear class. It ends
+  // the wrap around a floated element earlier at the same level; each plugin
+  // that floats content declares that rule ("<float> ~ .gowiki-clear").
   nodes.paragraph = {
     ...nodes.paragraph,
     toDOM(node) {
@@ -136,8 +138,6 @@ export function registerCoreNodes(reg: Registry) {
   registerCodeExpand(reg)
   registerLinkStatus(reg)
   registerAnchorAutoText(reg)
-
-  reg.registerStyle("clearfix", `.gowiki-clear { clear: both; }`)
 }
 
 /* --------------------------------------------------

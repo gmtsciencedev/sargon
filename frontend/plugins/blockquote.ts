@@ -305,6 +305,12 @@ html[data-theme="dark"] .ProseMirror blockquote.gowiki-bq-custom {
   margin-bottom: 0.5em;
 }
 
+/* An empty paragraph after a wrapped blockquote ends the wrap. */
+.ProseMirror blockquote.gowiki-bq-wrap-left ~ .gowiki-clear,
+.ProseMirror blockquote.gowiki-bq-wrap-right ~ .gowiki-clear {
+  clear: both;
+}
+
 /* clearfix: clear floats after a sequence of wrapped blockquotes */
 .ProseMirror blockquote.gowiki-bq-wrap-left + :not(blockquote.gowiki-bq-wrap-left):not(blockquote.gowiki-bq-wrap-right),
 .ProseMirror blockquote.gowiki-bq-wrap-right + :not(blockquote.gowiki-bq-wrap-left):not(blockquote.gowiki-bq-wrap-right) {
